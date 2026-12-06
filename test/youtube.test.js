@@ -26,7 +26,7 @@ test('converte vídeo YouTube para metadados Stremio', () => {
   assert.equal(meta.runtime, '1h 2m');
   assert.equal(meta.releaseInfo, '2024');
   assert.equal(Object.hasOwn(meta, 'director'), false);
-  assert.match(meta.poster, /^https:\\/\\//);
+  assert.equal(meta.poster.startsWith('https://'), true);
 });
 test('descarta respostas sem um ID válido e não aceita miniaturas HTTP', () => {
   assert.equal(toStremioMeta({ id: 'bad', snippet: { title: 'x' } }), null);
