@@ -10,7 +10,7 @@ O **SmartTube Discovery** disponibiliza catálogos, pesquisa e metadados de víd
 - Categorias: música, gaming, desporto, educação e tecnologia.
 - Pesquisa e paginação.
 - Metadados dos vídeos.
-- Stream no formato `yt_id::VIDEO_ID` suportado pelo protocolo Stremio.
+- Stream no campo `ytId`, usando o leitor YouTube integrado do Stremio.
 - Página de instalação e health check.
 
 ## Limite da reprodução

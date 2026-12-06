@@ -53,6 +53,6 @@ test('meta e stream validam o ID e devolvem yt_id sem URL de extração', async 
   assert.equal(meta.meta.id, 'stsm_' + VIDEO_ID);
   assert.deepEqual(await handlers.meta({ type: 'movie', id: 'stsm_invalid' }), { meta: null });
   const stream = await handlers.stream({ type: 'movie', id: 'stsm_' + VIDEO_ID });
-  assert.equal(stream.streams[0].id, 'yt_id::' + VIDEO_ID);
+  assert.equal(stream.streams[0].ytId, VIDEO_ID);
   assert.equal(Object.hasOwn(stream.streams[0], 'url'), false);
 });

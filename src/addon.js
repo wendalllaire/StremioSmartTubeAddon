@@ -41,7 +41,7 @@ function createHandlers(youtubeClient) {
     if (type !== 'movie') return { streams: [] };
     const videoId = youtubeIdFromAddonId(id);
     if (!videoId) return { streams: [] };
-    return { streams: [{ id: 'yt_id::' + videoId, title: 'YouTube · leitor do Stremio' }] };
+    return { streams: [{ ytId: videoId, name: 'YouTube', title: 'Reproduzir com o leitor YouTube integrado do Stremio' }] };
   }
   return { catalog, meta, stream };
 }

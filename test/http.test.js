@@ -12,7 +12,7 @@ async function withServer(t, options = {}) {
   return 'http://127.0.0.1:' + address.port;
 }
 function fakeHandlers() {
-  return { catalog: async args => ({ metas: [{ id: 'stsm_' + VIDEO_ID, type: 'movie', name: args.extra.search || 'Popular' }] }), meta: async () => ({ meta: { id: 'stsm_' + VIDEO_ID, type: 'movie', name: 'Mock' } }), stream: async () => ({ streams: [{ id: 'yt_id::' + VIDEO_ID }] }) };
+  return { catalog: async args => ({ metas: [{ id: 'stsm_' + VIDEO_ID, type: 'movie', name: args.extra.search || 'Popular' }] }), meta: async () => ({ meta: { id: 'stsm_' + VIDEO_ID, type: 'movie', name: 'Mock' } }), stream: async () => ({ streams: [{ ytId: VIDEO_ID }] }) };
 }
 test('parseExtras entende propriedades no caminho e query string', () => {
   const result = parseExtras(['search=hello%20world&skip=20.json'], new URLSearchParams('genre=Music'));
@@ -37,7 +37,7 @@ test('servidor responde a catálogo, metadados e streams no protocolo Stremio', 
   const meta = await fetch(base + '/meta/movie/stsm_' + VIDEO_ID + '.json');
   assert.equal((await meta.json()).meta.id, 'stsm_' + VIDEO_ID);
   const stream = await fetch(base + '/stream/movie/stsm_' + VIDEO_ID + '.json');
-  assert.equal((await stream.json()).streams[0].id, 'yt_id::' + VIDEO_ID);
+  assert.equal((await stream.json()).streams[0].ytId, VIDEO_ID);
 });
 test('servidor tem página de instalação, preflight CORS e rotas de erro', async t => {
   const base = await withServer(t, { handlers: fakeHandlers(), apiKeyConfigured: false });
