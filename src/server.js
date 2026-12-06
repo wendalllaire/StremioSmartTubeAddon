@@ -4,58 +4,105 @@ const http = require('node:http');
 const { manifest } = require('./manifest');
 const { createYouTubeClient } = require('./youtube');
 const { createHandlers } = require('./addon');
-function decodePathPart(value) { try { return decodeURIComponent(value); } catch { return value; } }
+
+function decodePathPart(value) {
+  try { return decodeURIComponent(value); } catch { return value; }
+}
+
+function stripJsonSuffix(value) {
+  return typeof value === 'string' && value.toLowerCase().endsWith('.json') ? value.slice(0, -5) : value;
+}
+
 function parseExtras(pathParts, searchParams) {
   const extra = {};
   for (const part of pathParts) {
-    const clean = decodePathPart(part).replace(/\\.json$/i, '');
+    const clean = stripJsonSuffix(decodePathPart(part));
     if (!clean) continue;
-    const params = new URLSearchParams(clean.replace(/^\\?/, ''));
+    const params = new URLSearchParams(clean.startsWith('?') ? clean.slice(1) : clean);
     for (const [key, value] of params) extra[key] = value;
   }
   for (const [key, value] of searchParams) extra[key] = value;
   return extra;
 }
+
 function sendJson(res, status, body, cacheSeconds = 0) {
-  res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': cacheSeconds ? 'public, max-age=' + cacheSeconds : 'no-store', 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET, OPTIONS', 'access-control-allow-headers': 'Content-Type' });
+  res.writeHead(status, {
+    'content-type': 'application/json; charset=utf-8',
+    'cache-control': cacheSeconds ? 'public, max-age=' + cacheSeconds : 'no-store',
+    'access-control-allow-origin': '*',
+    'access-control-allow-methods': 'GET, OPTIONS',
+    'access-control-allow-headers': 'Content-Type'
+  });
   res.end(JSON.stringify(body));
 }
+
 function sendHtml(res, html) {
-  res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': \"default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'\", 'x-content-type-options': 'nosniff' });
+  res.writeHead(200, {
+    'content-type': 'text/html; charset=utf-8',
+    'cache-control': 'no-store',
+    'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+    'x-content-type-options': 'nosniff'
+  });
   res.end(html);
 }
+
 function createServer({ handlers, apiKeyConfigured = Boolean(process.env.YOUTUBE_API_KEY) } = {}) {
   const activeHandlers = handlers || createHandlers(createYouTubeClient());
+
   return http.createServer(async (req, res) => {
     if (req.method === 'OPTIONS') {
-      res.writeHead(204, { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET, OPTIONS', 'access-control-allow-headers': 'Content-Type', 'access-control-max-age': '86400' });
+      res.writeHead(204, {
+        'access-control-allow-origin': '*',
+        'access-control-allow-methods': 'GET, OPTIONS',
+        'access-control-allow-headers': 'Content-Type',
+        'access-control-max-age': '86400'
+      });
       return res.end();
     }
     if (req.method !== 'GET') return sendJson(res, 405, { error: 'Method not allowed' });
+
     const url = new URL(req.url, 'http://' + (req.headers.host || 'localhost'));
     const parts = url.pathname.split('/').filter(Boolean);
+
     if (url.pathname === '/health' || url.pathname === '/healthz') {
-      return sendJson(res, 200, { status: apiKeyConfigured ? 'ok' : 'degraded', service: 'stremio-smarttube-addon', youtubeApiKeyConfigured: apiKeyConfigured }, 30);
+      return sendJson(res, 200, {
+        status: apiKeyConfigured ? 'ok' : 'degraded',
+        service: 'stremio-smarttube-addon',
+        youtubeApiKeyConfigured: apiKeyConfigured
+      }, 30);
     }
     if (url.pathname === '/manifest.json') return sendJson(res, 200, manifest, 300);
+
     if (url.pathname === '/' || url.pathname === '/index.html') {
       const host = req.headers.host || 'localhost:7000';
       const isHttps = req.headers['x-forwarded-proto'] === 'https' || req.socket.encrypted;
-      const manifestUrl = (isHttps ? 'https://' : 'http://') + host + '/manifest.json';
+      const scheme = isHttps ? 'https' : 'http';
+      const manifestUrl = scheme + '://' + host + '/manifest.json';
       const installUrl = 'stremio://' + host + '/manifest.json';
-      const html = '<!doctype html><html lang=\"pt-PT\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>SmartTube Discovery para Stremio</title>' +
-        '<style>body{font:16px/1.6 system-ui,sans-serif;max-width:760px;margin:8vh auto;padding:0 22px;background:#10131a;color:#edf1f7}h1{line-height:1.15}p{color:#c3ccda}.btn{display:inline-block;background:#e53935;color:white;text-decoration:none;padding:13px 20px;border-radius:9px;font-weight:700;margin:10px 0}.muted{font-size:.92rem;color:#9eabba}code{overflow-wrap:anywhere;color:#f5c2c2}</style></head><body>' +
-        '<h1>SmartTube Discovery</h1><p>Catálogos, pesquisa e metadados de vídeos públicos do YouTube dentro do Stremio.</p><p><a class=\"btn\" href=\"' + installUrl + '\">Adicionar ao Stremio</a></p>' +
-        '<p>Manifesto: <code>' + manifestUrl + '</code></p><p class=\"muted\">Estado da API YouTube: ' + (apiKeyConfigured ? 'configurada' : 'não configurada') + '. ' + (apiKeyConfigured ? '' : 'O serviço precisa da variável YOUTUBE_API_KEY para preencher os catálogos.') + '</p>' +
-        '<p class=\"muted\">A reprodução é entregue ao leitor do Stremio através de um ID YouTube. Este add-on não abre SmartTube, não extrai URLs de vídeo e não altera o leitor interno.</p></body></html>';
+      const keyStatus = apiKeyConfigured ? 'configurada' : 'não configurada';
+      const keyHint = apiKeyConfigured ? '' : 'O serviço precisa da variável YOUTUBE_API_KEY para preencher os catálogos.';
+      const html = '<!doctype html><html lang="pt-PT"><head><meta charset="utf-8">' +
+        '<meta name="viewport" content="width=device-width,initial-scale=1">' +
+        '<title>SmartTube Discovery para Stremio</title>' +
+        '<style>body{font:16px/1.6 system-ui,sans-serif;max-width:760px;margin:8vh auto;padding:0 22px;background:#10131a;color:#edf1f7}' +
+        'h1{line-height:1.15}p{color:#c3ccda}.btn{display:inline-block;background:#e53935;color:white;text-decoration:none;padding:13px 20px;border-radius:9px;font-weight:700;margin:10px 0}' +
+        '.muted{font-size:.92rem;color:#9eabba}code{overflow-wrap:anywhere;color:#f5c2c2}</style></head><body>' +
+        '<h1>SmartTube Discovery</h1><p>Catálogos, pesquisa e metadados de vídeos públicos do YouTube dentro do Stremio.</p>' +
+        '<p><a class="btn" href="' + installUrl + '">Adicionar ao Stremio</a></p>' +
+        '<p>Manifesto: <code>' + manifestUrl + '</code></p>' +
+        '<p class="muted">Estado da API YouTube: ' + keyStatus + '. ' + keyHint + '</p>' +
+        '<p class="muted">A reprodução é entregue ao leitor do Stremio através de um ID YouTube. Este add-on não abre SmartTube, não extrai URLs de vídeo e não altera o leitor interno.</p>' +
+        '</body></html>';
       return sendHtml(res, html);
     }
+
     try {
       const resource = parts[0];
       const type = parts[1];
-      const id = decodePathPart((parts[2] || '').replace(/\\.json$/i, ''));
+      const id = stripJsonSuffix(decodePathPart(parts[2] || ''));
       if (resource === 'catalog' && type && id) {
-        const result = await activeHandlers.catalog({ type, id, extra: parseExtras(parts.slice(3), url.searchParams) });
+        const extra = parseExtras(parts.slice(3), url.searchParams);
+        const result = await activeHandlers.catalog({ type, id, extra });
         return sendJson(res, 200, result, 300);
       }
       if ((resource === 'meta' || resource === 'stream') && type && id && parts.length === 3) {
@@ -69,6 +116,7 @@ function createServer({ handlers, apiKeyConfigured = Boolean(process.env.YOUTUBE
     }
   });
 }
+
 if (require.main === module) {
   const port = Number.parseInt(process.env.PORT || '7000', 10);
   const server = createServer();
@@ -79,4 +127,5 @@ if (require.main === module) {
     console.log('YouTube API key configured: ' + Boolean(process.env.YOUTUBE_API_KEY));
   });
 }
-module.exports = { createServer, parseExtras };
+
+module.exports = { createServer, parseExtras, stripJsonSuffix };
