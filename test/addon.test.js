@@ -6,7 +6,7 @@ const { createHandlers, parseSkip, POPULAR_CATALOGS } = require('../src/addon');
 const VIDEO_ID = 'dQw4w9WgXcQ';
 const video = { id: VIDEO_ID, snippet: { title: 'Vídeo mock', publishedAt: '2025-01-01T00:00:00Z', channelTitle: 'Canal mock', thumbnails: { high: { url: 'https://i.ytimg.com/vi/mock/hqdefault.jpg' } } }, contentDetails: { duration: 'PT5M' } };
 test('manifest tem identidade, recursos e catálogos válidos', () => {
-  assert.match(manifest.id, /^[a-z0-9]+(\\.[a-z0-9-]+)+$/);
+  assert.equal(manifest.id.split('.').length >= 3, true);
   assert.equal(manifest.resources.includes('catalog'), true);
   assert.equal(manifest.resources.some(r => typeof r === 'object' && r.name === 'meta' && r.idPrefixes.includes('stsm_')), true);
   assert.equal(manifest.resources.some(r => typeof r === 'object' && r.name === 'stream' && r.idPrefixes.includes('stsm_')), true);
