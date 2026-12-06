@@ -44,7 +44,7 @@ test('servidor tem página de instalação, preflight CORS e rotas de erro', asy
   const home = await fetch(base);
   const html = await home.text();
   assert.match(html, /Adicionar ao Stremio/);
-  assert.match(html, /stremio:\\/\\//);
+  assert.equal(html.includes('stremio://'), true);
   assert.match(html, /não configurada/);
   const preflight = await fetch(base + '/manifest.json', { method: 'OPTIONS' });
   assert.equal(preflight.status, 204);
