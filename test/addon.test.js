@@ -1,0 +1,58 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { manifest, PAGE_SIZE } = require('../src/manifest');
+const { createHandlers, parseSkip, POPULAR_CATALOGS } = require('../src/addon');
+const VIDEO_ID = 'dQw4w9WgXcQ';
+const video = { id: VIDEO_ID, snippet: { title: 'Vídeo mock', publishedAt: '2025-01-01T00:00:00Z', channelTitle: 'Canal mock', thumbnails: { high: { url: 'https://i.ytimg.com/vi/mock/hqdefault.jpg' } } }, contentDetails: { duration: 'PT5M' } };
+test('manifest tem identidade, recursos e catálogos válidos', () => {
+  assert.match(manifest.id, /^[a-z0-9]+(\\.[a-z0-9-]+)+$/);
+  assert.equal(manifest.resources.includes('catalog'), true);
+  assert.equal(manifest.resources.some(r => typeof r === 'object' && r.name === 'meta' && r.idPrefixes.includes('stsm_')), true);
+  assert.equal(manifest.resources.some(r => typeof r === 'object' && r.name === 'stream' && r.idPrefixes.includes('stsm_')), true);
+  assert.ok(manifest.catalogs.length >= 6);
+  const search = manifest.catalogs.find(c => c.id === 'youtube_search');
+  assert.equal(search.extra.find(x => x.name === 'search').isRequired, true);
+  assert.equal(search.extra.find(x => x.name === 'skip').isRequired, false);
+});
+test('normaliza skip e limita paginação', () => {
+  assert.equal(parseSkip(undefined), 0);
+  assert.equal(parseSkip('20'), 20);
+  assert.equal(parseSkip('39'), 20);
+  assert.equal(parseSkip('-1'), 0);
+  assert.equal(parseSkip('9000'), 500);
+  assert.equal(PAGE_SIZE, 20);
+});
+test('catálogo popular chama categoria e converte itens', async () => {
+  let received;
+  const handlers = createHandlers({ listPopular: async args => { received = args; return { items: [video], nextPageToken: null }; }, searchVideos: async () => ({ items: [] }), getVideo: async () => video });
+  const result = await handlers.catalog({ type: 'movie', id: 'youtube_gaming', extra: {} });
+  assert.equal(received.categoryId, POPULAR_CATALOGS.youtube_gaming);
+  assert.equal(result.metas.length, 1);
+  assert.equal(result.metas[0].id, 'stsm_' + VIDEO_ID);
+});
+test('pesquisa exige termo e envia a consulta à API', async () => {
+  let received;
+  const handlers = createHandlers({ listPopular: async () => ({ items: [] }), searchVideos: async args => { received = args; return { items: [{ id: { videoId: VIDEO_ID }, snippet: video.snippet }] }; }, getVideo: async () => video });
+  assert.deepEqual(await handlers.catalog({ type: 'movie', id: 'youtube_search', extra: {} }), { metas: [] });
+  const result = await handlers.catalog({ type: 'movie', id: 'youtube_search', extra: { search: '  gatos  ' } });
+  assert.equal(received.query, 'gatos');
+  assert.equal(result.metas[0].id, 'stsm_' + VIDEO_ID);
+});
+test('página seguinte usa o token opaco devolvido pela API', async () => {
+  const calls = [];
+  const handlers = createHandlers({ listPopular: async args => { calls.push(args); return args.pageToken ? { items: [video], nextPageToken: null } : { items: [video], nextPageToken: 'OPAQUE_PAGE_TOKEN' }; }, searchVideos: async () => ({ items: [] }), getVideo: async () => video });
+  await handlers.catalog({ type: 'movie', id: 'youtube_trending', extra: { skip: '0' } });
+  await handlers.catalog({ type: 'movie', id: 'youtube_trending', extra: { skip: String(PAGE_SIZE) } });
+  assert.equal(calls[0].pageToken, undefined);
+  assert.equal(calls[1].pageToken, 'OPAQUE_PAGE_TOKEN');
+});
+test('meta e stream validam o ID e devolvem yt_id sem URL de extração', async () => {
+  const handlers = createHandlers({ listPopular: async () => ({ items: [] }), searchVideos: async () => ({ items: [] }), getVideo: async id => id === VIDEO_ID ? video : null });
+  const meta = await handlers.meta({ type: 'movie', id: 'stsm_' + VIDEO_ID });
+  assert.equal(meta.meta.id, 'stsm_' + VIDEO_ID);
+  assert.deepEqual(await handlers.meta({ type: 'movie', id: 'stsm_invalid' }), { meta: null });
+  const stream = await handlers.stream({ type: 'movie', id: 'stsm_' + VIDEO_ID });
+  assert.equal(stream.streams[0].id, 'yt_id::' + VIDEO_ID);
+  assert.equal(Object.hasOwn(stream.streams[0], 'url'), false);
+});
