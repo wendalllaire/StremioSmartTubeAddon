@@ -104,7 +104,7 @@ Não é necessária chave API para executar a suíte de testes; as respostas ext
     npm run check
     npm test
 
-A CI executa estas verificações em Node.js 22 sem consumir quota.
+A CI executa estas verificações em Node.js 22 sem consumir quota. Como salvaguarda adicional, o comando npm start executa primeiro npm run check e npm test através do prestart; o serviço só arranca se ambos passarem.
 
 ## Endpoints
 
