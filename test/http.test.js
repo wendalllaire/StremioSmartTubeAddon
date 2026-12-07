@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createServer, parseExtras } = require('../src/server');
+const { createServer, parseExtras, PLAYER_CONTENT_SECURITY_POLICY } = require('../src/server');
 const { manifest } = require('../src/manifest');
 const VIDEO_ID = 'dQw4w9WgXcQ';
 async function withServer(t, options = {}) {
@@ -18,6 +18,7 @@ function fakeHandlers() {
     stream: async () => ({
       streams: [
         { ytId: VIDEO_ID, name: 'YouTube integrado' },
+        { externalUrl: 'https://addon.example.test/player/' + VIDEO_ID, name: 'SmartTube Discovery Player' },
         { externalUrl: 'https://www.youtube.com/watch?v=' + VIDEO_ID, name: 'YouTube oficial' }
       ]
     })
@@ -39,7 +40,7 @@ test('servidor publica manifesto e health check com CORS', async t => {
   assert.equal(healthResponse.status, 200);
   assert.deepEqual(await healthResponse.json(), { status: 'ok', service: 'stremio-smarttube-addon', youtubeApiKeyConfigured: true });
 });
-test('servidor responde a catálogo, metadados e duas opções de stream', async t => {
+test('servidor responde a catálogo, metadados e três opções de stream', async t => {
   const base = await withServer(t, { handlers: fakeHandlers(), apiKeyConfigured: true });
   const catalog = await fetch(base + '/catalog/movie/youtube_search/search=hello%20world.json');
   assert.equal((await catalog.json()).metas[0].name, 'hello world');
@@ -47,9 +48,30 @@ test('servidor responde a catálogo, metadados e duas opções de stream', async
   assert.equal((await meta.json()).meta.id, 'stsm_' + VIDEO_ID);
   const streamResponse = await fetch(base + '/stream/movie/stsm_' + VIDEO_ID + '.json');
   const stream = await streamResponse.json();
-  assert.equal(stream.streams.length, 2);
+  assert.equal(stream.streams.length, 3);
   assert.equal(stream.streams[0].ytId, VIDEO_ID);
-  assert.equal(stream.streams[1].externalUrl, 'https://www.youtube.com/watch?v=' + VIDEO_ID);
+  assert.equal(stream.streams[1].externalUrl, 'https://addon.example.test/player/' + VIDEO_ID);
+  assert.equal(stream.streams[2].externalUrl, 'https://www.youtube.com/watch?v=' + VIDEO_ID);
+});
+test('servidor serve o leitor web e aplica uma CSP restritiva', async t => {
+  const base = await withServer(t, { handlers: fakeHandlers(), apiKeyConfigured: true });
+  const response = await fetch(base + '/player/' + VIDEO_ID);
+  const html = await response.text();
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('content-type'), 'text/html; charset=utf-8');
+  assert.equal(response.headers.get('content-security-policy'), PLAYER_CONTENT_SECURITY_POLICY);
+  assert.equal(response.headers.get('referrer-policy'), 'strict-origin-when-cross-origin');
+  assert.match(html, new RegExp(VIDEO_ID));
+  assert.match(html, /youtube\.com\/iframe_api/);
+  assert.match(html, /getAvailablePlaybackRates/);
+  assert.match(html, /setVolume/);
+  assert.match(html, /setOption\('captions','fontSize'/);
+});
+test('servidor rejeita IDs inválidos no leitor web', async t => {
+  const base = await withServer(t, { handlers: fakeHandlers(), apiKeyConfigured: true });
+  const response = await fetch(base + '/player/invalid');
+  assert.equal(response.status, 404);
+  assert.deepEqual(await response.json(), { error: 'Invalid YouTube video ID' });
 });
 test('servidor tem página de instalação, preflight CORS e rotas de erro', async t => {
   const base = await withServer(t, { handlers: fakeHandlers(), apiKeyConfigured: false });
@@ -58,6 +80,7 @@ test('servidor tem página de instalação, preflight CORS e rotas de erro', asy
   assert.match(html, /Adicionar ao Stremio/);
   assert.equal(html.includes('stremio://'), true);
   assert.match(html, /não configurada/);
+  assert.match(html, /SmartTube Discovery Player/);
   const preflight = await fetch(base + '/manifest.json', { method: 'OPTIONS' });
   assert.equal(preflight.status, 204);
   assert.equal(preflight.headers.get('access-control-allow-origin'), '*');
