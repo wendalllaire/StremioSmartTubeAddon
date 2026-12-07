@@ -5,9 +5,9 @@ const VIDEO_ID_PREFIX = 'stsm_';
 
 const manifest = Object.freeze({
   id: 'org.wendalllaire.stremiosmarttubeaddon',
-  version: '1.0.0',
+  version: '1.1.0',
   name: 'SmartTube Discovery',
-  description: 'Descubra e pesquise vídeos públicos do YouTube dentro do Stremio.',
+  description: 'Descubra e pesquise vídeos públicos do YouTube dentro do Stremio, com opção de abrir o vídeo no YouTube oficial.',
   resources: [
     'catalog',
     { name: 'meta', types: ['movie'], idPrefixes: [VIDEO_ID_PREFIX] },
