@@ -11,6 +11,7 @@ test('manifest tem identidade, recursos e catálogos válidos', () => {
   assert.equal(manifest.resources.some(r => typeof r === 'object' && r.name === 'meta' && r.idPrefixes.includes('stsm_')), true);
   assert.equal(manifest.resources.some(r => typeof r === 'object' && r.name === 'stream' && r.idPrefixes.includes('stsm_')), true);
   assert.ok(manifest.catalogs.length >= 6);
+  assert.equal(manifest.version, '1.1.0');
   const search = manifest.catalogs.find(c => c.id === 'youtube_search');
   assert.equal(search.extra.find(x => x.name === 'search').isRequired, true);
   assert.equal(search.extra.find(x => x.name === 'skip').isRequired, false);
@@ -47,12 +48,18 @@ test('página seguinte usa o token opaco devolvido pela API', async () => {
   assert.equal(calls[0].pageToken, undefined);
   assert.equal(calls[1].pageToken, 'OPAQUE_PAGE_TOKEN');
 });
-test('meta e stream validam o ID e devolvem yt_id sem URL de extração', async () => {
+test('meta e stream validam o ID e oferecem leitor integrado e YouTube oficial', async () => {
   const handlers = createHandlers({ listPopular: async () => ({ items: [] }), searchVideos: async () => ({ items: [] }), getVideo: async id => id === VIDEO_ID ? video : null });
   const meta = await handlers.meta({ type: 'movie', id: 'stsm_' + VIDEO_ID });
   assert.equal(meta.meta.id, 'stsm_' + VIDEO_ID);
   assert.deepEqual(await handlers.meta({ type: 'movie', id: 'stsm_invalid' }), { meta: null });
+
   const stream = await handlers.stream({ type: 'movie', id: 'stsm_' + VIDEO_ID });
+  assert.equal(stream.streams.length, 2);
   assert.equal(stream.streams[0].ytId, VIDEO_ID);
+  assert.equal(stream.streams[0].name, 'YouTube integrado');
   assert.equal(Object.hasOwn(stream.streams[0], 'url'), false);
+  assert.equal(stream.streams[1].externalUrl, 'https://www.youtube.com/watch?v=' + VIDEO_ID);
+  assert.equal(stream.streams[1].name, 'YouTube oficial');
+  assert.match(stream.streams[1].description, /qualidade, o áudio e as legendas/);
 });

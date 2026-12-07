@@ -12,7 +12,16 @@ async function withServer(t, options = {}) {
   return 'http://127.0.0.1:' + address.port;
 }
 function fakeHandlers() {
-  return { catalog: async args => ({ metas: [{ id: 'stsm_' + VIDEO_ID, type: 'movie', name: args.extra.search || 'Popular' }] }), meta: async () => ({ meta: { id: 'stsm_' + VIDEO_ID, type: 'movie', name: 'Mock' } }), stream: async () => ({ streams: [{ ytId: VIDEO_ID }] }) };
+  return {
+    catalog: async args => ({ metas: [{ id: 'stsm_' + VIDEO_ID, type: 'movie', name: args.extra.search || 'Popular' }] }),
+    meta: async () => ({ meta: { id: 'stsm_' + VIDEO_ID, type: 'movie', name: 'Mock' } }),
+    stream: async () => ({
+      streams: [
+        { ytId: VIDEO_ID, name: 'YouTube integrado' },
+        { externalUrl: 'https://www.youtube.com/watch?v=' + VIDEO_ID, name: 'YouTube oficial' }
+      ]
+    })
+  };
 }
 test('parseExtras entende propriedades no caminho e query string', () => {
   const result = parseExtras(['search=hello%20world&skip=20.json'], new URLSearchParams('genre=Music'));
@@ -30,14 +39,17 @@ test('servidor publica manifesto e health check com CORS', async t => {
   assert.equal(healthResponse.status, 200);
   assert.deepEqual(await healthResponse.json(), { status: 'ok', service: 'stremio-smarttube-addon', youtubeApiKeyConfigured: true });
 });
-test('servidor responde a catálogo, metadados e streams no protocolo Stremio', async t => {
+test('servidor responde a catálogo, metadados e duas opções de stream', async t => {
   const base = await withServer(t, { handlers: fakeHandlers(), apiKeyConfigured: true });
   const catalog = await fetch(base + '/catalog/movie/youtube_search/search=hello%20world.json');
   assert.equal((await catalog.json()).metas[0].name, 'hello world');
   const meta = await fetch(base + '/meta/movie/stsm_' + VIDEO_ID + '.json');
   assert.equal((await meta.json()).meta.id, 'stsm_' + VIDEO_ID);
-  const stream = await fetch(base + '/stream/movie/stsm_' + VIDEO_ID + '.json');
-  assert.equal((await stream.json()).streams[0].ytId, VIDEO_ID);
+  const streamResponse = await fetch(base + '/stream/movie/stsm_' + VIDEO_ID + '.json');
+  const stream = await streamResponse.json();
+  assert.equal(stream.streams.length, 2);
+  assert.equal(stream.streams[0].ytId, VIDEO_ID);
+  assert.equal(stream.streams[1].externalUrl, 'https://www.youtube.com/watch?v=' + VIDEO_ID);
 });
 test('servidor tem página de instalação, preflight CORS e rotas de erro', async t => {
   const base = await withServer(t, { handlers: fakeHandlers(), apiKeyConfigured: false });
