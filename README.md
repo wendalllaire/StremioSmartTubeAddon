@@ -10,27 +10,44 @@ O **SmartTube Discovery** disponibiliza catálogos, pesquisa e metadados de víd
 - Categorias: música, gaming, desporto, educação e tecnologia.
 - Pesquisa e paginação.
 - Metadados dos vídeos.
-- Duas formas de abrir cada vídeo:
+- Três formas de abrir cada vídeo:
   - **YouTube integrado:** entrega o ID ao leitor YouTube integrado do Stremio (ytId).
-  - **YouTube oficial:** abre a página oficial do vídeo (externalUrl), onde se podem escolher as opções disponibilizadas pelo YouTube.
+  - **SmartTube Discovery Player:** abre um leitor web próprio do add-on, baseado no leitor oficial incorporado do YouTube, com controlos adicionais.
+  - **YouTube oficial:** abre a página oficial do vídeo.
 
-## Controlos de reprodução: o que é possível
+## SmartTube Discovery Player
 
-O add-on não implementa nem controla a interface do leitor do Stremio. O protocolo oficial permite entregar um ID YouTube (ytId) para o leitor integrado, ou um externalUrl para abrir uma página web externa.
+O leitor web está disponível em /player/{videoId} e acrescenta os controlos que a YouTube IFrame Player API suporta:
 
-Assim, a escolha manual de qualidade, faixa de áudio e legendas depende do leitor ou serviço que está efetivamente a reproduzir o vídeo. Para obter os controlos apresentados pelo próprio YouTube, escolha **YouTube oficial** na lista de streams. A disponibilidade de faixas de áudio e legendas varia por vídeo, região, conta e dispositivo.
+- Reproduzir e pausar.
+- Avançar ou retroceder 10 segundos.
+- Procurar qualquer posição através da barra de progresso.
+- Alterar o volume e silenciar.
+- Escolher a velocidade de reprodução entre os valores que o vídeo suporta.
+- Aumentar ou diminuir o tamanho das legendas quando o módulo captions expõe essa opção.
+- Manter os controlos nativos do YouTube dentro do próprio vídeo, incluindo CC, definições e ecrã inteiro.
 
-O add-on não anuncia resoluções falsas nem cria faixas de áudio ou legendas fictícias. Embora o protocolo Stremio aceite objetos de legendas, a YouTube Data API não permite descarregar indiscriminadamente as legendas de vídeos de terceiros: o método oficial captions.download exige permissão para editar as legendas do vídeo. Por isso, o leitor integrado continua a gerir os recursos que o YouTube disponibiliza.
+O leitor não sobrepõe botões à imagem nem substitui os controlos oficiais do vídeo. A página tem política CSP restritiva, valida o ID YouTube e envia o parâmetro origin para a API incorporada.
+
+## Qualidade, áudio e legendas: limites reais da API
+
+A API IFrame do YouTube já não permite definir programaticamente a qualidade. As chamadas para setPlaybackQuality e getAvailableQualityLevels deixaram de ser suportadas e setPlaybackQuality é uma operação sem efeito. O YouTube ajusta a qualidade segundo as condições de reprodução. A escolha manual, quando disponível, tem de ser feita no menu de definições do leitor.
+
+A API pública também não expõe métodos para consultar ou selecionar faixas de áudio multilingues. Quando um vídeo disponibiliza faixas alternativas, o utilizador tem de as selecionar manualmente no menu nativo do YouTube. A ligação **YouTube oficial** continua disponível para aceder à experiência completa do site.
+
+O leitor web permite ajustar o tamanho das legendas quando a API expõe essa opção. Para ativar legendas ou escolher idioma/faixa, usa o botão CC e as definições nativas do leitor. O método oficial captions.download da YouTube Data API exige autorização para editar as legendas do vídeo, pelo que o add-on não descarrega nem redistribui legendas de vídeos de terceiros.
+
+Não mostramos seletores fictícios de qualidade, faixas de áudio ou legendas. A disponibilidade varia conforme o vídeo, região, conta, browser e dispositivo.
 
 ## Limites de reprodução
 
-O add-on não é o SmartTube, não abre nem depende da app SmartTube oficial e não controla o leitor interno do Stremio. Devolve um ID YouTube para o cliente Stremio tratar da reprodução, além da opção de abrir a página oficial do YouTube. O resultado depende da versão e das capacidades do cliente e do dispositivo.
+O add-on não substitui nem altera a interface do leitor interno do Stremio. O leitor web é aberto como uma opção externa (externalUrl), mas reproduz através do leitor incorporado oficial do YouTube. Alguns vídeos podem impedir a incorporação; nesses casos, usa **YouTube oficial**.
 
-Não extrai URLs de reprodução, descarrega vídeos, contorna DRM nem usa endpoints privados.
+Não extrai URLs de reprodução, descarrega vídeos, contorna DRM nem usa endpoints privados. O add-on não abre nem depende da app SmartTube oficial.
 
 ## Nome dos catálogos no Stremio
 
-Os catálogos são declarados como tipo movie porque cada cartão representa um vídeo individual. O Stremio acrescenta automaticamente o tipo de conteúdo ao título apresentado, por exemplo **“YouTube: populares - Filmes”**. Esse sufixo é gerado pela interface do Stremio e não faz parte do nome enviado pelo add-on; não existe um campo oficial no manifesto para o ocultar. Renomear a linha nas definições de conteúdo do próprio Stremio pode substituir o título gerado, quando essa opção estiver disponível no cliente utilizado.
+Os catálogos são declarados como tipo movie porque cada cartão representa um vídeo individual. O Stremio acrescenta automaticamente o tipo de conteúdo ao título apresentado, por exemplo **“YouTube: populares - Filmes”**. Esse sufixo é gerado pela interface do Stremio e não faz parte do nome enviado pelo add-on; o manifesto oficial não define um campo para o remover. Onde o cliente disponibilizar a opção de renomear catálogos, podes alterar o título apresentado nas definições de organização de conteúdo.
 
 Não alterámos o tipo para channel apenas para esconder a palavra “Filmes”, porque isso mudaria a semântica e a apresentação dos vídeos.
 
@@ -54,7 +71,7 @@ O add-on é um serviço web, não um APK. Precisa de uma URL pública HTTPS.
 
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/wendalllaire/StremioSmartTubeAddon)
 
-O Render cria o serviço na sua conta. O endereço final só é atribuído durante o deployment, pelo que ainda não existe uma URL pública de manifesto fixa neste repositório.
+Em Render, o add-on usa automaticamente RENDER_EXTERNAL_URL para construir links absolutos do leitor web. Noutro alojamento, define PUBLIC_BASE_URL para o endereço HTTPS público do serviço. Em desenvolvimento local, usa http://localhost:7000.
 
 ### 3. Adicionar ao Stremio
 
@@ -97,7 +114,8 @@ A CI executa estas verificações em Node.js 22 sem consumir quota.
 | /manifest.json | Manifesto Stremio |
 | /catalog/movie/{catalogId}.json | Catálogo / pesquisa |
 | /meta/movie/stsm_{videoId}.json | Metadados |
-| /stream/movie/stsm_{videoId}.json | Opções de reprodução Stremio e YouTube oficial |
+| /stream/movie/stsm_{videoId}.json | Opções de reprodução Stremio |
+| /player/{videoId} | Leitor web com controlos adicionais |
 | /health | Estado do serviço sem expor a chave |
 
 ## Privacidade
@@ -109,7 +127,7 @@ A chave é lida apenas da variável de ambiente YOUTUBE_API_KEY. Não existe cha
 - **Projeto B:** [StremioSmartTubeAddon](https://github.com/wendalllaire/StremioSmartTubeAddon)
 - **Projeto A:** [StremioSmartTubeTV](https://github.com/wendalllaire/StremioSmartTubeTV)
 
-APK, Android/Java/Gradle e integração com os pacotes SmartTube pertencem apenas ao Projeto A. Serviço Node.js, manifesto, catálogos e testes Stremio pertencem apenas a este repositório.
+APK, Android/Java/Gradle e integração com os pacotes SmartTube pertencem apenas ao Projeto A. Serviço Node.js, manifesto, catálogos, leitor web e testes Stremio pertencem apenas a este repositório.
 
 ## Referências
 
@@ -117,8 +135,9 @@ APK, Android/Java/Gradle e integração com os pacotes SmartTube pertencem apena
 - [Manifesto Stremio](https://stremio.github.io/stremio-addon-sdk/api/responses/manifest.html)
 - [Catálogos, pesquisa e paginação](https://stremio.github.io/stremio-addon-sdk/advanced.html)
 - [Formato de streams Stremio](https://github.com/Stremio/stremio-addon-sdk/blob/master/docs/api/responses/stream.md)
-- [YouTube Data API search.list](https://developers.google.com/youtube/v3/docs/search/list)
-- [YouTube Data API videos.list](https://developers.google.com/youtube/v3/docs/videos/list)
+- [YouTube IFrame Player API](https://developers.google.com/youtube/iframe_api_reference)
+- [YouTube IFrame API revision history](https://developers.google.com/youtube/iframe_api_revision_history)
+- [YouTube embedded player parameters](https://developers.google.com/youtube/player_parameters)
 - [YouTube Data API captions.list](https://developers.google.com/youtube/data/reference/rest/v3/captions/list)
 - [YouTube Data API captions.download](https://developers.google.com/youtube/data/reference/rest/v3/captions/download)
 - [Quota da API](https://developers.google.com/youtube/data/guides/quota_and_compliance_audits)

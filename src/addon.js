@@ -4,13 +4,29 @@ const { PAGE_SIZE } = require('./manifest');
 const { toStremioMeta, youtubeIdFromAddonId } = require('./youtube');
 const POPULAR_CATALOGS = Object.freeze({ youtube_trending: '0', youtube_music: '10', youtube_sports: '17', youtube_gaming: '20', youtube_education: '27', youtube_technology: '28' });
 
+function normalizeBaseUrl(value) {
+  let parsed;
+  try {
+    parsed = new URL(value);
+  } catch {
+    throw new TypeError('PUBLIC_BASE_URL tem de ser um URL HTTP ou HTTPS válido.');
+  }
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+    throw new TypeError('PUBLIC_BASE_URL tem de usar HTTP ou HTTPS.');
+  }
+  return parsed.origin + parsed.pathname.replace(/\/+$/, '');
+}
+
 function parseSkip(value) {
   const parsed = Number.parseInt(String(value ?? '0'), 10);
   if (!Number.isFinite(parsed) || parsed < 0) return 0;
   return Math.min(Math.floor(parsed / PAGE_SIZE) * PAGE_SIZE, 500);
 }
 
-function createHandlers(youtubeClient) {
+function createHandlers(youtubeClient, {
+  baseUrl = process.env.PUBLIC_BASE_URL || process.env.RENDER_EXTERNAL_URL || 'https://stremio-smarttube-addon.onrender.com'
+} = {}) {
+  const playerBaseUrl = normalizeBaseUrl(baseUrl);
   const pageTokens = new Map();
   async function catalog({ type, id, extra = {} } = {}) {
     if (type !== 'movie') return { metas: [] };
@@ -50,13 +66,18 @@ function createHandlers(youtubeClient) {
           description: 'Reprodução no leitor YouTube integrado do Stremio.'
         },
         {
+          externalUrl: playerBaseUrl + '/player/' + encodeURIComponent(videoId),
+          name: 'SmartTube Discovery Player',
+          description: 'Leitor web com velocidade, volume, pausa, avanço, retrocesso e ajuste do tamanho das legendas; usa o leitor oficial do YouTube.'
+        },
+        {
           externalUrl: watchUrl,
           name: 'YouTube oficial',
-          description: 'Abre a página oficial do vídeo para escolher a qualidade, o áudio e as legendas disponibilizados pelo YouTube.'
+          description: 'Abre a página oficial para gerir qualidade, faixas de áudio e legendas no próprio YouTube.'
         }
       ]
     };
   }
   return { catalog, meta, stream };
 }
-module.exports = { POPULAR_CATALOGS, createHandlers, parseSkip };
+module.exports = { POPULAR_CATALOGS, createHandlers, normalizeBaseUrl, parseSkip };
