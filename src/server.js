@@ -4,6 +4,19 @@ const http = require('node:http');
 const { manifest } = require('./manifest');
 const { createYouTubeClient } = require('./youtube');
 const { createHandlers } = require('./addon');
+const { renderPlayerPage } = require('./player');
+
+const PLAYER_CONTENT_SECURITY_POLICY = [
+  "default-src 'none'",
+  "script-src 'self' 'unsafe-inline' https://www.youtube.com https://s.ytimg.com",
+  "style-src 'unsafe-inline'",
+  "frame-src https://www.youtube.com https://www.youtube-nocookie.com",
+  "connect-src 'self' https://www.youtube.com https://s.ytimg.com",
+  "img-src 'self' https: data:",
+  "base-uri 'none'",
+  "form-action 'none'",
+  "frame-ancestors 'none'"
+].join('; ');
 
 function decodePathPart(value) {
   try { return decodeURIComponent(value); } catch { return value; }
@@ -31,16 +44,18 @@ function sendJson(res, status, body, cacheSeconds = 0) {
     'cache-control': cacheSeconds ? 'public, max-age=' + cacheSeconds : 'no-store',
     'access-control-allow-origin': '*',
     'access-control-allow-methods': 'GET, OPTIONS',
-    'access-control-allow-headers': 'Content-Type'
+    'access-control-allow-headers': 'Content-Type',
+    'x-content-type-options': 'nosniff'
   });
   res.end(JSON.stringify(body));
 }
 
-function sendHtml(res, html) {
+function sendHtml(res, html, options = {}) {
   res.writeHead(200, {
     'content-type': 'text/html; charset=utf-8',
     'cache-control': 'no-store',
-    'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+    'content-security-policy': options.contentSecurityPolicy || "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+    'referrer-policy': options.referrerPolicy || 'no-referrer',
     'x-content-type-options': 'nosniff'
   });
   res.end(html);
@@ -73,6 +88,16 @@ function createServer({ handlers, apiKeyConfigured = Boolean(process.env.YOUTUBE
     }
     if (url.pathname === '/manifest.json') return sendJson(res, 200, manifest, 300);
 
+    if (parts[0] === 'player' && parts.length === 2) {
+      const videoId = decodePathPart(parts[1]);
+      const html = renderPlayerPage(videoId);
+      if (!html) return sendJson(res, 404, { error: 'Invalid YouTube video ID' });
+      return sendHtml(res, html, {
+        contentSecurityPolicy: PLAYER_CONTENT_SECURITY_POLICY,
+        referrerPolicy: 'strict-origin-when-cross-origin'
+      });
+    }
+
     if (url.pathname === '/' || url.pathname === '/index.html') {
       const host = req.headers.host || 'localhost:7000';
       const isHttps = req.headers['x-forwarded-proto'] === 'https' || req.socket.encrypted;
@@ -91,8 +116,8 @@ function createServer({ handlers, apiKeyConfigured = Boolean(process.env.YOUTUBE
         '<p><a class="btn" href="' + installUrl + '">Adicionar ao Stremio</a></p>' +
         '<p>Manifesto: <code>' + manifestUrl + '</code></p>' +
         '<p class="muted">Estado da API YouTube: ' + keyStatus + '. ' + keyHint + '</p>' +
-        '<p class="muted">Cada vídeo oferece duas opções: leitor YouTube integrado do Stremio ou página oficial do YouTube. Na segunda opção, os controlos de qualidade, áudio e legendas disponíveis são os do próprio YouTube.</p>' +
-        '<p class="muted">O add-on não controla o leitor interno do Stremio nem extrai URLs de reprodução. As opções e os controlos apresentados dependem do cliente e do serviço de vídeo.</p>' +
+        '<p class="muted">Cada vídeo oferece o leitor YouTube integrado do Stremio, o SmartTube Discovery Player (com controlos adicionais) e a página oficial do YouTube.</p>' +
+        '<p class="muted">Qualidade e faixas de áudio continuam sob controlo do menu nativo do YouTube. O add-on não extrai URLs de reprodução nem altera o leitor interno do Stremio.</p>' +
         '</body></html>';
       return sendHtml(res, html);
     }
@@ -129,4 +154,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { createServer, parseExtras, stripJsonSuffix };
+module.exports = { createServer, parseExtras, stripJsonSuffix, PLAYER_CONTENT_SECURITY_POLICY };
