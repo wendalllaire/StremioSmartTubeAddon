@@ -10,6 +10,7 @@ on:
       - 'package-lock.json'
       - '.github/workflows/ci.yml'
   pull_request:
+    branches: [main]
     paths:
       - 'src/**'
       - 'test/**'
@@ -18,8 +19,11 @@ on:
       - '.github/workflows/ci.yml'
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 concurrency:
-  group: addon-ci-${{ github.ref }}
+  group: addon-ci-\${{ github.workflow }}-\${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
