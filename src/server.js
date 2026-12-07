@@ -91,7 +91,8 @@ function createServer({ handlers, apiKeyConfigured = Boolean(process.env.YOUTUBE
         '<p><a class="btn" href="' + installUrl + '">Adicionar ao Stremio</a></p>' +
         '<p>Manifesto: <code>' + manifestUrl + '</code></p>' +
         '<p class="muted">Estado da API YouTube: ' + keyStatus + '. ' + keyHint + '</p>' +
-        '<p class="muted">A reprodução é entregue ao leitor do Stremio através de um ID YouTube. Este add-on não abre SmartTube, não extrai URLs de vídeo e não altera o leitor interno.</p>' +
+        '<p class="muted">Cada vídeo oferece duas opções: leitor YouTube integrado do Stremio ou página oficial do YouTube. Na segunda opção, os controlos de qualidade, áudio e legendas disponíveis são os do próprio YouTube.</p>' +
+        '<p class="muted">O add-on não controla o leitor interno do Stremio nem extrai URLs de reprodução. As opções e os controlos apresentados dependem do cliente e do serviço de vídeo.</p>' +
         '</body></html>';
       return sendHtml(res, html);
     }
