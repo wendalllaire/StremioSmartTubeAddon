@@ -238,7 +238,9 @@ function renderPlayerPage(videoId) {
   };
 
   var tag=document.createElement('script');
-  tag.src='https://www.youtube.com/iframe_api';tag.async=true;document.head.appendChild(tag);
+  tag.src='https://www.youtube.com/iframe_api';tag.async=true;
+  tag.onerror=function(){status('Não foi possível carregar o leitor do YouTube. Verifica a ligação à Internet ou abre o vídeo no YouTube oficial.');};
+  document.head.appendChild(tag);
   window.setInterval(updateProgress,500);
 })();
 </script>
