@@ -215,7 +215,7 @@ function renderPlayerPage(videoId) {
 
   window.onYouTubeIframeAPIReady=function(){
     player=new YT.Player('yt-player',{
-      width:'100%',height:'100%',videoId:VIDEO_ID,
+      width:640,height:360,videoId:VIDEO_ID,
       playerVars:{autoplay:0,controls:1,fs:1,playsinline:1,rel:0,enablejsapi:1,origin:window.location.origin,hl:'pt',cc_lang_pref:'pt'},
       events:{
         onReady:enable,
