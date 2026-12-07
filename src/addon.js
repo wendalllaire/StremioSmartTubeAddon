@@ -41,7 +41,21 @@ function createHandlers(youtubeClient) {
     if (type !== 'movie') return { streams: [] };
     const videoId = youtubeIdFromAddonId(id);
     if (!videoId) return { streams: [] };
-    return { streams: [{ ytId: videoId, name: 'YouTube', title: 'Reproduzir com o leitor YouTube integrado do Stremio' }] };
+    const watchUrl = 'https://www.youtube.com/watch?v=' + encodeURIComponent(videoId);
+    return {
+      streams: [
+        {
+          ytId: videoId,
+          name: 'YouTube integrado',
+          description: 'Reprodução no leitor YouTube integrado do Stremio.'
+        },
+        {
+          externalUrl: watchUrl,
+          name: 'YouTube oficial',
+          description: 'Abre a página oficial do vídeo para escolher a qualidade, o áudio e as legendas disponibilizados pelo YouTube.'
+        }
+      ]
+    };
   }
   return { catalog, meta, stream };
 }
